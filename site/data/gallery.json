@@ -1,6 +1,6 @@
 {
  "version": 1,
- "updated": "2026-12-22T01:01:25.137Z",
+ "updated": "2026-12-22T01:01:28.201Z",
  "designs": [
   {
    "id": "telescope-camera-adapter",
@@ -27,14 +27,35 @@
      "material": "PLA",
      "color": "black",
      "notes": "",
-     "photos": [],
+     "photos": [
+      {
+       "file": "photos/telescope-camera-adapter/ffa19e650c255edc.jpg",
+       "thumb": "photos/telescope-camera-adapter/t/ffa19e650c255edc.jpg",
+       "w": 1500,
+       "h": 2000,
+       "taken": "2026-11-27",
+       "caption": "",
+       "added": "2026-12-22T01:01:28.201Z",
+       "by": "Rick"
+      },
+      {
+       "file": "photos/telescope-camera-adapter/0538d3e448bca03b.jpg",
+       "thumb": "photos/telescope-camera-adapter/t/0538d3e448bca03b.jpg",
+       "w": 1500,
+       "h": 2000,
+       "taken": "2026-11-27",
+       "caption": "",
+       "added": "2026-12-22T01:01:28.201Z",
+       "by": "Rick"
+      }
+     ],
      "videos": [],
      "created": "2026-12-22T01:01:25.137Z",
      "by": "Rick"
     }
    ],
    "created": "2026-12-22T01:01:22.550Z",
-   "updated": "2026-12-22T01:01:25.137Z",
+   "updated": "2026-12-22T01:01:28.201Z",
    "by": "Rick"
   }
  ]
