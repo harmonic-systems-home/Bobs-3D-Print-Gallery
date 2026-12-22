@@ -1,6 +1,6 @@
 {
  "version": 1,
- "updated": "2026-12-22T01:14:04.412Z",
+ "updated": "2026-12-22T01:14:07.927Z",
  "designs": [
   {
    "id": "telescope-camera-adapter",
@@ -205,6 +205,29 @@
    ],
    "created": "2026-12-22T01:13:59.251Z",
    "updated": "2026-12-22T01:14:04.412Z",
+   "by": "Bob"
+  },
+  {
+   "id": "strandbeest-walker",
+   "title": "Strandbeest walker",
+   "description": "",
+   "keywords": [
+    "kinetic",
+    "toy",
+    "walker"
+   ],
+   "source": {
+    "kind": "bob",
+    "site": "",
+    "url": "",
+    "author": "Bob",
+    "license": ""
+   },
+   "cover": null,
+   "files": [],
+   "prints": [],
+   "created": "2026-12-22T01:14:07.927Z",
+   "updated": "2026-12-22T01:14:07.927Z",
    "by": "Bob"
   }
  ]
