@@ -1,6 +1,6 @@
 {
  "version": 1,
- "updated": "2026-12-22T01:13:43.666Z",
+ "updated": "2026-12-22T01:13:46.561Z",
  "designs": [
   {
    "id": "telescope-camera-adapter",
@@ -95,14 +95,25 @@
      "material": "",
      "color": "",
      "notes": "",
-     "photos": [],
+     "photos": [
+      {
+       "file": "photos/nativity-tree-lantern/e5c24c2432b76eb0.jpg",
+       "thumb": "photos/nativity-tree-lantern/t/e5c24c2432b76eb0.jpg",
+       "w": 1500,
+       "h": 2000,
+       "taken": "2026-12-07",
+       "caption": "",
+       "added": "2026-12-22T01:13:46.561Z",
+       "by": "Bob"
+      }
+     ],
      "videos": [],
      "created": "2026-12-22T01:13:43.666Z",
      "by": "Bob"
     }
    ],
    "created": "2026-12-22T01:13:41.170Z",
-   "updated": "2026-12-22T01:13:43.666Z",
+   "updated": "2026-12-22T01:13:46.561Z",
    "by": "Bob"
   }
  ]
