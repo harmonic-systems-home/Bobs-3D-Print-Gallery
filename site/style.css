@@ -94,6 +94,9 @@ textarea { width: 100%; resize: vertical; }
 .titlerow { display: flex; align-items: baseline; gap: 12px; }
 .titlerow h2 { margin: 0; font-size: 1.35rem; font-weight: 600; }
 .pos { color: #9aa4b1; font-size: .9rem; }
+.newtab { margin-left: auto; font-size: .8rem; color: #9aa4b1 !important; text-decoration: none; border: 1px solid var(--line);
+          border-radius: 6px; padding: 2px 8px; white-space: nowrap; }
+.newtab:hover { color: var(--ink) !important; border-color: #4a5563; }
 .cap { margin: 4px 0 0; color: #cfd6df; }
 .strip { display: flex; gap: 6px; margin: 10px 0 4px; overflow-x: auto; padding: 2px; }
 .strip button { padding: 0; border: 2px solid transparent; border-radius: 6px; width: 64px; height: 48px; flex: 0 0 auto;
