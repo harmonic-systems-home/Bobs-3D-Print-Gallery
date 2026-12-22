@@ -17,7 +17,7 @@ export const SOURCE_LABELS = { bob: "Bob's design", rick: "Rick's design", downl
 export const MODEL_EXTENSIONS = ["3mf", "stl", "step", "stp", "obj", "f3d", "scad", "zip"];
 export const MAX_PHOTOS_PER_UPLOAD = 12;
 export const VIDEO_EXTENSIONS = ["mp4", "mov", "m4v", "webm"];
-export const MAX_VIDEO_MB = 50;
+export const MAX_VIDEO_MB = 25; // the Worker holds the video about three times over (128 MB limit)
 
 export const OPS = [
   "design.create", "design.update", "design.delete", "design.cover",

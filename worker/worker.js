@@ -35,26 +35,19 @@ function bytesToBase64(bytes, start = 0, end = bytes.length) {
   return out;
 }
 
-// A blob from bytes, streamed as base64 JSON so a 50 MB video never sits in memory as one big string.
+// A git blob from bytes. The JSON body is assembled as a Blob of base64 pieces, never one giant string.
 async function createBlob(env, content) {
   if (typeof content === "string") {
     return (await json(await api(env, "/git/blobs", { method: "POST", body: JSON.stringify({ content, encoding: "base64" }) }), "blob")).sha;
   }
   const bytes = content;
-  const head = new TextEncoder().encode('{"encoding":"base64","content":"');
-  const tail = new TextEncoder().encode('"}');
-  const b64len = Math.ceil(bytes.length / 3) * 4;
-  const { readable, writable } = new FixedLengthStream(head.length + b64len + tail.length);
-  const enc = new TextEncoder();
-  (async () => {
-    const w = writable.getWriter();
-    await w.write(head);
-    const CHUNK = 3 * 0x10000; // a multiple of 3, so the pieces join into one valid base64 string
-    for (let i = 0; i < bytes.length; i += CHUNK) await w.write(enc.encode(bytesToBase64(bytes, i, Math.min(i + CHUNK, bytes.length))));
-    await w.write(tail);
-    await w.close();
-  })();
-  return (await json(await api(env, "/git/blobs", { method: "POST", body: readable }), "blob")).sha;
+  // Built from pieces (a multiple of 3 bytes each, so they join into one valid base64 string).
+  const parts = ['{"encoding":"base64","content":"'];
+  const CHUNK = 3 * 0x10000;
+  for (let i = 0; i < bytes.length; i += CHUNK) parts.push(bytesToBase64(bytes, i, Math.min(i + CHUNK, bytes.length)));
+  parts.push('"}');
+  const body = new Blob(parts);
+  return (await json(await api(env, "/git/blobs", { method: "POST", body }), "blob")).sha;
 }
 
 function githubStore(env) {

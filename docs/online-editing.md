@@ -19,7 +19,7 @@ Keywords are free text, comma-separated; the existing ones are offered as button
 For a downloaded model, the link to its page (MakerWorld, Printables, Thingiverse…) is required, and that is
 what visitors get instead of a file.
 
-Limits: photos are resized in the browser (any number; sent 12 at a time). Videos up to 50 MB (mp4, mov,
+Limits: photos are resized in the browser (any number; sent 12 at a time). Videos up to 25 MB (mp4, mov,
 m4v, webm); a long timelapse may need trimming. Model files up to 95 MB (3mf, stl, step, stp, obj, f3d,
 scad, zip). Safari and Chrome play iPhone HEVC .mov files; Firefox may only offer the download.
 
