@@ -201,89 +201,160 @@ function sorted(list) {
 }
 
 // ---------- rendering ----------
+// A photo gallery: filters and thumbnails on the left, the selected photo large on the right.
+// ←/→ step through every photo and video, design after design. Build details sit below, folded.
+
+const SEL = { id: null, i: 0 };
+const shownDesigns = () => sorted(doc.designs.filter(matches));
+
+// A design's photos and videos, the cover first, then newest print first.
+function mediaOf(d) {
+  const list = [...prints(d)].reverse().flatMap((p) => [
+    ...p.photos.map((ph) => ({ type: "photo", ...ph, printId: p.id })),
+    ...(p.videos || []).map((v) => ({ type: "video", ...v, thumb: v.poster, printId: p.id })),
+  ]);
+  const c = list.findIndex((m) => m.file === d.cover);
+  if (c > 0) list.unshift(...list.splice(c, 1));
+  return list;
+}
+
+function readHash() {
+  const m = /^#\/d\/([a-z0-9-]+)(?:\/(\d+))?/.exec(location.hash);
+  if (m) { SEL.id = m[1]; SEL.i = Number(m[2] || 0); }
+}
 
 function render() {
   updateEditBar();
-  const h = location.hash;
-  const m = /^#\/d\/([a-z0-9-]+)/.exec(h);
-  if (m) return renderDesign(m[1]);
-  if (h === "#/about") return renderAbout();
-  renderGallery();
+  document.body.classList.toggle("about-page", location.hash === "#/about");
+  document.documentElement.style.setProperty("--top", `${$(".top").offsetHeight + ($("#editbar").hidden ? 0 : $("#editbar").offsetHeight)}px`);
+  if (location.hash === "#/about") return renderAbout();
+  readHash();
+  const shown = shownDesigns();
+  if (!shown.some((d) => d.id === SEL.id) && !doc.designs.some((d) => d.id === SEL.id)) { SEL.id = shown[0]?.id || null; SEL.i = 0; }
+  if (!$("#main .layout")) {
+    $("#main").innerHTML = `<div class="layout"><aside class="side"></aside><section class="stage" aria-live="polite"></section></div>`;
+  }
+  renderSide();
+  renderStage();
 }
-window.addEventListener("hashchange", () => { render(); window.scrollTo(0, 0); });
+window.addEventListener("hashchange", () => {
+  if (location.hash === "#/about" || !$("#main .layout")) return render();
+  readHash(); renderStage(); markSelected();
+});
 
-function renderGallery() {
+function select(id, i, { push = false } = {}) {
+  SEL.id = id; SEL.i = i;
+  const h = `#/d/${id}${i ? `/${i}` : ""}`;
+  if (push) history.pushState(null, "", h); else history.replaceState(null, "", h);
+  renderStage(); markSelected();
+  $(".layout")?.classList.add("viewing"); // on a phone, the stage covers the list
+}
+
+function step(n) {
+  const shown = shownDesigns();
+  if (!shown.length) return;
+  let di = shown.findIndex((d) => d.id === SEL.id);
+  if (di < 0) { select(shown[0].id, 0); return; }
+  let i = SEL.i + n;
+  const count = (d) => Math.max(1, mediaOf(d).length);
+  if (i >= count(shown[di])) { di = (di + 1) % shown.length; i = 0; }
+  else if (i < 0) { di = (di - 1 + shown.length) % shown.length; i = count(shown[di]) - 1; }
+  select(shown[di].id, i);
+}
+document.addEventListener("keydown", (e) => {
+  if (document.querySelector("dialog[open], .viewer") || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
+  if (e.key === "ArrowRight") { e.preventDefault(); step(1); }
+  else if (e.key === "ArrowLeft") { e.preventDefault(); step(-1); }
+  else if (e.key === "Escape") $(".layout")?.classList.remove("viewing");
+});
+
+function renderSide() {
+  const side = $(".side");
   const designs = doc.designs;
+  const ed = editing();
   const counts = new Map();
   for (const d of designs) for (const k of d.keywords) counts.set(k, (counts.get(k) || 0) + 1);
   const kws = [...counts].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
   const materials = [...new Set(designs.flatMap(materialsOf))].sort();
-  const shown = sorted(designs.filter(matches));
+  const shown = shownDesigns();
   const active = F.q || F.kws.length || F.source || F.material || F.downloads || F.video;
-  $("#main").innerHTML = `
-    <section class="filters">
-      <input id="q" type="search" placeholder="Search prints, keywords, materials…" value="${esc(F.q)}" aria-label="Search">
-      <select id="fsource" aria-label="Designed by">
-        <option value="">Everything</option>
-        ${Object.entries(SOURCE_LABELS).map(([k, v]) => `<option value="${k}" ${F.source === k ? "selected" : ""}>${v}s</option>`).join("")}
-      </select>
-      <select id="fmaterial" aria-label="Material">
-        <option value="">Any material</option>
-        ${materials.map((m) => `<option ${F.material === m ? "selected" : ""}>${esc(m)}</option>`).join("")}
-      </select>
-      <label class="check"><input type="checkbox" id="fdl" ${F.downloads ? "checked" : ""}> Downloadable</label>
-      <label class="check"><input type="checkbox" id="fvid" ${F.video ? "checked" : ""}> Has video</label>
-      <select id="fsort" aria-label="Sort">
-        <option value="new" ${F.sort === "new" ? "selected" : ""}>Recently updated</option>
-        <option value="old" ${F.sort === "old" ? "selected" : ""}>Oldest first</option>
-        <option value="az" ${F.sort === "az" ? "selected" : ""}>A–Z</option>
-        <option value="prints" ${F.sort === "prints" ? "selected" : ""}>Most printed</option>
-      </select>
-    </section>
-    ${kws.length ? `<section class="chips" aria-label="Keywords">
-      ${kws.map(([k, n]) => `<button type="button" class="chip ${F.kws.includes(k) ? "on" : ""}" data-kw="${esc(k)}">${esc(k)} <span>${n}</span></button>`).join("")}
-    </section>` : ""}
-    <p class="count">${shown.length} of ${designs.length} design${designs.length === 1 ? "" : "s"}
-      ${active ? `<button type="button" class="link" id="clear">Clear filters</button>` : ""}</p>
-    ${editing() ? `<p><button type="button" class="primary" id="newdesign">+ Add a print</button></p>` : ""}
-    <section class="grid">
-      ${shown.map(card).join("") || `<p class="empty">${designs.length ? "Nothing matches those filters." : "No prints yet."}</p>`}
-    </section>`;
-  const main = $("#main");
-  const re = () => { saveFilters(); renderGallery(); };
-  $("#q").oninput = (e) => { F.q = e.target.value; saveFilters(); clearTimeout(renderGallery.t); renderGallery.t = setTimeout(() => { renderGallery(); const q = $("#q"); q.focus(); q.setSelectionRange(q.value.length, q.value.length); }, 250); };
-  $("#fsource").onchange = (e) => { F.source = e.target.value; re(); };
-  $("#fmaterial").onchange = (e) => { F.material = e.target.value; re(); };
-  $("#fdl").onchange = (e) => { F.downloads = e.target.checked; re(); };
-  $("#fvid").onchange = (e) => { F.video = e.target.checked; re(); };
-  $("#fsort").onchange = (e) => { F.sort = e.target.value; re(); };
-  main.querySelectorAll("[data-kw]").forEach((b) => b.onclick = () => {
+  const moreOpen = F.material || F.sort !== "new" || (ed && F.kws.length);
+  side.innerHTML = `
+    <div class="filters">
+      <input id="q" type="search" placeholder="Search" value="${esc(F.q)}" aria-label="Search">
+      <div class="frow">
+        <select id="fsource" aria-label="Designed by">
+          <option value="">Everything</option>
+          ${Object.entries(SOURCE_LABELS).map(([k, v]) => `<option value="${k}" ${F.source === k ? "selected" : ""}>${v}s</option>`).join("")}
+        </select>
+        <label class="check"><input type="checkbox" id="fdl" ${F.downloads ? "checked" : ""}> Downloadable</label>
+        <label class="check"><input type="checkbox" id="fvid" ${F.video ? "checked" : ""}> Video</label>
+      </div>
+      <details class="more" ${moreOpen ? "open" : ""}><summary>More</summary>
+        <div class="frow">
+          <select id="fmaterial" aria-label="Material">
+            <option value="">Any material</option>
+            ${materials.map((m) => `<option ${F.material === m ? "selected" : ""}>${esc(m)}</option>`).join("")}
+          </select>
+          <select id="fsort" aria-label="Sort">
+            <option value="new" ${F.sort === "new" ? "selected" : ""}>Newest</option>
+            <option value="old" ${F.sort === "old" ? "selected" : ""}>Oldest</option>
+            <option value="az" ${F.sort === "az" ? "selected" : ""}>A–Z</option>
+            <option value="prints" ${F.sort === "prints" ? "selected" : ""}>Most printed</option>
+          </select>
+        </div>
+        ${ed && kws.length ? `<div class="chips" aria-label="Keywords">
+          ${kws.map(([k, n]) => `<button type="button" class="chip small ${F.kws.includes(k) ? "on" : ""}" data-kw="${esc(k)}">${esc(k)} <span>${n}</span></button>`).join("")}
+        </div>` : ""}
+      </details>
+      <p class="count">${shown.length === designs.length ? `${designs.length} print${designs.length === 1 ? "" : "s"}` : `${shown.length} of ${designs.length}`}
+        ${active ? `· <button type="button" class="link" id="clear">show all</button>` : ""}</p>
+      ${ed ? `<p><button type="button" class="primary" id="newdesign">+ Add a print</button></p>` : ""}
+    </div>
+    <div class="thumbs">
+      ${shown.map(thumb).join("") || `<p class="empty">${designs.length ? "Nothing matches." : "No prints yet."}</p>`}
+    </div>`;
+  const re = () => { saveFilters(); renderSide(); };
+  $("#q", side).oninput = (e) => {
+    F.q = e.target.value; saveFilters();
+    clearTimeout(renderSide.t);
+    renderSide.t = setTimeout(() => { renderSide(); const q = $("#q"); q.focus(); q.setSelectionRange(q.value.length, q.value.length); }, 250);
+  };
+  $("#fsource", side).onchange = (e) => { F.source = e.target.value; re(); };
+  $("#fmaterial", side).onchange = (e) => { F.material = e.target.value; re(); };
+  $("#fdl", side).onchange = (e) => { F.downloads = e.target.checked; re(); };
+  $("#fvid", side).onchange = (e) => { F.video = e.target.checked; re(); };
+  $("#fsort", side).onchange = (e) => { F.sort = e.target.value; re(); };
+  side.querySelectorAll("[data-kw]").forEach((b) => b.onclick = () => {
     const k = b.dataset.kw;
     F.kws = F.kws.includes(k) ? F.kws.filter((x) => x !== k) : [...F.kws, k];
     re();
   });
-  const clear = $("#clear");
+  const clear = $("#clear", side);
   if (clear) clear.onclick = () => { Object.assign(F, { q: "", kws: [], source: "", material: "", downloads: false, video: false }); re(); };
-  const nd = $("#newdesign");
+  const nd = $("#newdesign", side);
   if (nd) nd.onclick = newDesignDialog;
+  side.querySelectorAll("[data-pick]").forEach((a) => a.onclick = (e) => { e.preventDefault(); select(a.dataset.pick, 0, { push: true }); });
+  markSelected();
 }
 
-function card(d) {
-  const c = coverPhoto(d);
-  const nPhotos = allPhotos(d).length, nVideos = videosOf(d).length, nPrints = prints(d).length;
-  const bits = [SOURCE_LABELS[d.source.kind],
-    nPrints > 1 ? `${nPrints} prints` : null,
-    nPhotos ? `${nPhotos} photo${nPhotos === 1 ? "" : "s"}` : null,
-    nVideos ? `▶ ${nVideos === 1 ? "video" : `${nVideos} videos`}` : null,
-    canDownload(d) ? "⬇ download" : null].filter(Boolean);
-  const vPoster = !c && videosOf(d).find((v) => v.poster);
-  return `<a class="card" href="#/d/${d.id}">
-    <div class="thumb">${c ? img(c.thumb, d.title) : vPoster ? img(vPoster.poster, d.title) : `<span class="noimg">No photo yet</span>`}</div>
-    <div class="body">
-      <h3>${esc(d.title)}</h3>
-      <p class="meta">${bits.map(esc).join(" · ")}</p>
-      ${d.keywords.length ? `<p class="kws">${d.keywords.slice(0, 5).map((k) => `<span>${esc(k)}</span>`).join("")}</p>` : ""}
-    </div></a>`;
+function thumb(d) {
+  const m = mediaOf(d)[0];
+  const n = mediaOf(d).length;
+  const hasVideo = videosOf(d).length > 0;
+  return `<a class="tile" href="#/d/${d.id}" data-pick="${d.id}" title="${esc(d.title)}">
+    ${m?.thumb ? img(m.thumb, d.title) : `<span class="noimg">${esc(d.title)}</span>`}
+    <span class="tname">${esc(d.title)}</span>
+    ${n > 1 || hasVideo ? `<span class="badge">${hasVideo ? "▶ " : ""}${n > 1 ? n : ""}</span>` : ""}
+  </a>`;
+}
+
+function markSelected() {
+  document.querySelectorAll(".tile").forEach((t) => {
+    const on = t.dataset.pick === SEL.id;
+    t.classList.toggle("sel", on);
+    if (on && !t.dataset.seen) { t.scrollIntoView({ block: "nearest" }); }
+  });
 }
 
 function linkify(s) {
@@ -293,97 +364,118 @@ function linkify(s) {
 function sourceLine(d) {
   const s = d.source;
   if (s.kind === "downloaded") {
-    return `Downloaded model${s.author ? ` by ${esc(s.author)}` : ""}${s.site ? ` from <a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.site)}</a>` : ""}${s.license ? ` · ${esc(s.license)}` : ""}`;
+    return `Designed by ${esc(s.author || "someone else")}${s.site ? `, from <a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.site)}</a>` : ""}${s.license ? ` · ${esc(s.license)}` : ""}`;
   }
-  const own = SOURCE_LABELS[s.kind];
-  return `${own}${s.url ? ` · also on <a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.site || new URL(s.url).hostname)}</a>` : ""}${s.license ? ` · ${esc(s.license)}` : ""}`;
+  return `${SOURCE_LABELS[s.kind]}${s.url ? ` · also on <a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.site || new URL(s.url).hostname)}</a>` : ""}${s.license ? ` · ${esc(s.license)}` : ""}`;
 }
 
-function renderDesign(id) {
-  const d = doc.designs.find((x) => x.id === id);
-  if (!d) { $("#main").innerHTML = `<p><a href="#/">← All prints</a></p><p class="empty">That design isn't here (it may have been removed).</p>`; return; }
+function renderStage() {
+  const stage = $(".stage");
+  if (!stage) return;
+  const d = doc.designs.find((x) => x.id === SEL.id);
+  if (!d) { stage.innerHTML = `<div class="frame"><p class="empty">${doc.designs.length ? "Choose a print on the left." : "No prints yet."}</p></div>`; return; }
+  const media = mediaOf(d);
+  const i = Math.min(SEL.i, Math.max(0, media.length - 1));
+  const m = media[i];
   const ed = editing();
-  const media = mediaList(d);
+  const total = shownDesigns().reduce((s, x) => s + Math.max(1, mediaOf(x).length), 0);
   const s = d.source;
-  $("#main").innerHTML = `
-    <p class="crumbs"><a href="#/">← All prints</a></p>
-    <article class="design">
-      <header>
-        <h2>${esc(d.title)}</h2>
-        <p class="source">${sourceLine(d)}</p>
-        ${d.keywords.length ? `<p class="kws">${d.keywords.map((k) => `<button type="button" class="chip small" data-kwgo="${esc(k)}">${esc(k)}</button>`).join("")}</p>` : ""}
-        ${ed ? `<p class="tools"><button type="button" data-act="editdesign">Edit details</button>
-          <button type="button" data-act="addprint">+ Add a print</button>
-          <button type="button" class="danger" data-act="deletedesign">Delete design</button></p>` : ""}
-      </header>
-      ${d.description ? `<div class="desc">${linkify(d.description)}</div>` : ""}
-      <section class="downloads">
-        <h3>Get the model</h3>
-        ${s.kind === "downloaded"
-          ? `<p><a class="button" href="${esc(s.url)}" target="_blank" rel="noopener">Get it from ${esc(s.site || "the original page")} ↗</a></p>
-             <p class="note">This model isn't hosted here. Download it from the designer's page${s.license ? ` (${esc(s.license)})` : ""}.</p>`
-          : d.files.length
-            ? `<ul class="files">${d.files.map((f) => `<li><a href="${esc(f.url)}" download>⬇ ${esc(f.name)}</a> <span class="note">${mb(f.size)}</span>
-                ${ed ? `<button type="button" class="x" data-act="deletefile" data-file="${esc(f.id)}" title="Remove this file">✕</button>` : ""}</li>`).join("")}</ul>`
-            : `<p class="note">No model files yet.</p>`}
-        ${ed && s.kind !== "downloaded" ? `<p><label class="button">Upload a model file<input type="file" hidden data-act="uploadmodel" accept=".${MODEL_EXTENSIONS.join(",.")}"></label>
-          <span class="note">${MODEL_EXTENSIONS.join(", ")} · under 95 MB</span></p>` : ""}
-      </section>
-      ${[...prints(d)].reverse().map((p, i, arr) => printSection(d, p, arr.length - i, media)).join("")}
-      ${!prints(d).length ? `<p class="empty">No prints recorded yet.</p>` : ""}
-    </article>`;
-  wireDesign(d, media);
+  const download = s.kind === "downloaded"
+    ? `<a class="get" href="${esc(s.url)}" target="_blank" rel="noopener">Get this model from ${esc(s.site || "its designer")} ↗</a>`
+    : d.files.length ? d.files.map((f) => `<a class="get" href="${esc(f.url)}" download>⬇ ${esc(f.name)} <span>${mb(f.size)}</span></a>`).join("") : "";
+  stage.innerHTML = `
+    <button type="button" class="back" aria-label="Back to all prints">← All prints</button>
+    <div class="frame">
+      <button type="button" class="nav prev" aria-label="Previous" ${total < 2 ? "hidden" : ""}>‹</button>
+      <div class="pic">${!m ? `<p class="empty">No photos of this one yet.</p>`
+        : m.type === "video"
+          ? `<video controls playsinline preload="metadata" ${m.poster ? `poster="${esc(m.poster)}"` : ""} src="${esc(m.file)}"></video>`
+          : `<button type="button" class="zoom" title="Full screen">${img(m.file, m.caption || d.title)}</button>`}</div>
+      <button type="button" class="nav next" aria-label="Next" ${total < 2 ? "hidden" : ""}>›</button>
+    </div>
+    <div class="info">
+      <div class="titlerow"><h2>${esc(d.title)}</h2>${media.length > 1 ? `<span class="pos">${i + 1} / ${media.length}</span>` : ""}</div>
+      ${m?.caption ? `<p class="cap">${esc(m.caption)}</p>` : ""}
+      ${media.length > 1 ? `<div class="strip">${media.map((x, n) => `<button type="button" data-go="${n}" class="${n === i ? "on" : ""}" aria-label="${x.type === "video" ? "Video" : "Photo"} ${n + 1}">
+          ${x.thumb ? img(x.thumb, "") : `<span class="noimg">▶</span>`}${x.type === "video" ? `<span class="play">▶</span>` : ""}</button>`).join("")}</div>` : ""}
+      ${d.description ? `<p class="desc">${linkify(d.description)}</p>` : ""}
+      ${download ? `<p class="downloads">${download}</p>` : ""}
+      <details class="details" ${ed ? "open" : ""}>
+        <summary>${ed ? "Details and editing" : "About this print"}</summary>
+        ${ed ? editPanel(d) : aboutPanel(d)}
+      </details>
+    </div>`;
+  const v = $("video", stage);
+  if (v) v.onerror = () => { $(".pic", stage).insertAdjacentHTML("beforeend", `<p class="note">This browser can't play this video. <a href="${esc(m.file)}" download>Download it</a>. (A video added a moment ago appears about a minute later.)</p>`); };
+  $(".prev", stage).onclick = () => step(-1);
+  $(".next", stage).onclick = () => step(1);
+  $(".back", stage).onclick = () => $(".layout").classList.remove("viewing");
+  stage.querySelectorAll("[data-go]").forEach((b) => b.onclick = () => select(d.id, Number(b.dataset.go)));
+  const z = $(".zoom", stage);
+  if (z) z.onclick = () => viewer(media, i, d);
+  let x0 = null;
+  const pic = $(".pic", stage);
+  pic.addEventListener("touchstart", (e) => { x0 = e.touches[0].clientX; }, { passive: true });
+  pic.addEventListener("touchend", (e) => { if (x0 === null) return; const dx = e.changedTouches[0].clientX - x0; if (Math.abs(dx) > 50) step(dx < 0 ? 1 : -1); x0 = null; });
+  wireDesign(d, media, stage);
 }
 
-function printSection(d, p, n, media) {
-  const ed = editing();
+function aboutPanel(d) {
+  const ps = [...prints(d)].reverse();
+  return `<p>${sourceLine(d)}</p>
+    ${ps.map((p, n) => {
+      const bits = [p.date, p.material, p.color].filter(Boolean).map(esc).join(" · ");
+      return `<p>${ps.length > 1 ? `<strong>Print ${ps.length - n}</strong> ` : "Printed "}${bits}${p.notes ? `<br>${linkify(p.notes)}` : ""}</p>`;
+    }).join("")}`;
+}
+
+function editPanel(d) {
+  const s = d.source;
+  const media = mediaOf(d);
+  return `<p>${sourceLine(d)}</p>
+    <p class="kws">${d.keywords.map((k) => `<span>${esc(k)}</span>`).join("") || `<span class="note">no keywords</span>`}</p>
+    <p class="tools"><button type="button" data-act="editdesign">Edit details and keywords</button>
+      <button type="button" data-act="addprint">+ Another print</button>
+      <button type="button" class="danger" data-act="deletedesign">Delete</button></p>
+    ${s.kind !== "downloaded" ? `<div class="block"><strong>Model files</strong>
+      ${d.files.length ? `<ul class="files">${d.files.map((f) => `<li>${esc(f.name)} <span class="note">${mb(f.size)}</span>
+        <button type="button" class="x" data-act="deletefile" data-file="${esc(f.id)}" title="Remove this file">✕</button></li>`).join("")}</ul>` : ""}
+      <label class="button">Upload a model file<input type="file" hidden data-act="uploadmodel" accept=".${MODEL_EXTENSIONS.join(",.")}"></label>
+      <span class="note">${MODEL_EXTENSIONS.join(", ")} · under 95 MB</span></div>` : ""}
+    ${[...prints(d)].reverse().map((p, n, arr) => editPrint(d, p, arr.length - n, media)).join("")}`;
+}
+
+function editPrint(d, p, n, media) {
   const label = [p.date, p.material, p.color].filter(Boolean).map(esc).join(" · ");
-  return `<section class="print">
-    <h3>${prints(d).length > 1 ? `Print ${n}` : "The print"} <span class="note">${label}</span></h3>
-    ${p.notes ? `<p>${linkify(p.notes)}</p>` : ""}
+  return `<div class="block print">
+    <strong>${prints(d).length > 1 ? `Print ${n}` : "The print"}</strong> <span class="note">${label}</span>
+    ${p.notes ? `<p class="note">${linkify(p.notes)}</p>` : ""}
     <div class="media">
       ${p.photos.map((ph) => `<figure>
-        <button type="button" class="open" data-open="${media.findIndex((m) => m.file === ph.file)}">${img(ph.thumb, ph.caption || d.title)}</button>
-        ${ph.caption ? `<figcaption>${esc(ph.caption)}</figcaption>` : ""}
-        ${ed ? `<div class="ptools">
-          <button type="button" data-act="cover" data-file="${esc(ph.file)}" title="Show this photo on the gallery card" class="${d.cover === ph.file ? "on" : ""}">★</button>
+        <button type="button" class="open" data-go="${media.findIndex((m) => m.file === ph.file)}">${img(ph.thumb, ph.caption || d.title)}</button>
+        <div class="ptools">
+          <button type="button" data-act="cover" data-file="${esc(ph.file)}" title="Use as the thumbnail" class="${d.cover === ph.file ? "on" : ""}">★</button>
           <button type="button" data-act="caption" data-file="${esc(ph.file)}" title="Caption">✎</button>
-          <button type="button" data-act="deletephoto" data-file="${esc(ph.file)}" title="Delete photo">✕</button></div>` : ""}
+          <button type="button" data-act="deletephoto" data-file="${esc(ph.file)}" title="Delete photo">✕</button></div>
       </figure>`).join("")}
-      ${(p.videos || []).map((v) => `<figure class="video">
-        <button type="button" class="open" data-open="${media.findIndex((m) => m.file === v.file)}">
-          ${v.poster ? img(v.poster, v.caption || "Video") : `<span class="noimg">Video</span>`}<span class="play" aria-hidden="true">▶</span></button>
-        <figcaption>${esc(v.caption || "Timelapse")} <span class="note">${mb(v.size)}</span></figcaption>
-        ${ed ? `<div class="ptools">
+      ${(p.videos || []).map((v) => `<figure>
+        <button type="button" class="open" data-go="${media.findIndex((m) => m.file === v.file)}">${v.poster ? img(v.poster, "Video") : `<span class="noimg">Video</span>`}<span class="play">▶</span></button>
+        <div class="ptools">
           <button type="button" data-act="vcaption" data-file="${esc(v.file)}" title="Caption">✎</button>
-          <button type="button" data-act="deletevideo" data-file="${esc(v.file)}" title="Delete video">✕</button></div>` : ""}
+          <button type="button" data-act="deletevideo" data-file="${esc(v.file)}" title="Delete video">✕</button></div>
       </figure>`).join("")}
     </div>
-    ${ed ? `<p class="tools">
+    <p class="tools">
       <label class="button">+ Photos<input type="file" hidden multiple accept="image/*" data-act="addphotos" data-print="${p.id}"></label>
       <label class="button">+ Video or timelapse<input type="file" hidden accept="video/*,.mp4,.mov,.m4v,.webm" data-act="addvideo" data-print="${p.id}"></label>
       <button type="button" data-act="editprint" data-print="${p.id}">Edit print</button>
-      <button type="button" class="danger" data-act="deleteprint" data-print="${p.id}">Delete print</button></p>` : ""}
-  </section>`;
+      <button type="button" class="danger" data-act="deleteprint" data-print="${p.id}">Delete print</button></p>
+  </div>`;
 }
 
-// Everything the viewer can step through, in page order (newest print first).
-function mediaList(d) {
-  return [...prints(d)].reverse().flatMap((p) => [
-    ...p.photos.map((ph) => ({ type: "photo", ...ph })),
-    ...(p.videos || []).map((v) => ({ type: "video", ...v })),
-  ]);
-}
-
-function wireDesign(d, media) {
-  const main = $("#main");
-  main.querySelectorAll("[data-kwgo]").forEach((b) => b.onclick = () => {
-    Object.assign(F, { q: "", kws: [b.dataset.kwgo], source: "", material: "", downloads: false, video: false });
-    saveFilters(); location.hash = "#/";
-  });
-  main.querySelectorAll("[data-open]").forEach((b) => b.onclick = () => viewer(media, Number(b.dataset.open), d));
-  main.querySelectorAll("button[data-act]").forEach((b) => b.onclick = () => act(b.dataset.act, d, b.dataset));
-  main.querySelectorAll("input[type=file][data-act]").forEach((inp) => inp.onchange = () => {
+function wireDesign(d, media, root) {
+  root.querySelectorAll("button[data-act]").forEach((b) => b.onclick = () => act(b.dataset.act, d, b.dataset));
+  root.querySelectorAll("input[type=file][data-act]").forEach((inp) => inp.onchange = () => {
     const files = [...inp.files]; inp.value = "";
     if (files.length) act(inp.dataset.act, d, inp.dataset, files);
   });
@@ -403,7 +495,7 @@ async function act(what, d, data, files) {
     case "deletedesign": {
       const t = prompt(`Delete "${d.title}" with all its photos, videos and files?\n\nType the title to confirm:`);
       if (t === null) return;
-      return run("Deleting…", async () => { await edit("design.delete", { id: d.id, confirm: t.trim() }); location.hash = "#/"; });
+      return run("Deleting…", async () => { await edit("design.delete", { id: d.id, confirm: t.trim() }); SEL.id = null; history.replaceState(null, "", "#/"); });
     }
     case "deleteprint":
       if (!confirm("Delete this print with its photos and videos?")) return;
@@ -442,15 +534,14 @@ async function act(what, d, data, files) {
 
 function renderAbout() {
   const n = doc.designs.length, np = doc.designs.reduce((s, d) => s + prints(d).length, 0);
-  $("#main").innerHTML = `<p class="crumbs"><a href="#/">← All prints</a></p>
-    <article class="about">
+  $("#main").innerHTML = `<article class="about"><p class="crumbs"><a href="#/">← All prints</a></p>
       <h2>About</h2>
       <p>Bob is our neighbor, and he's been busy with his Bambu Lab P2S. This is what has come off it: ${n} design${n === 1 ? "" : "s"},
          ${np} print${np === 1 ? "" : "s"} so far.</p>
       <p>Some are Bob's own designs and some are Rick's; those files can be downloaded here. The rest are models other people
          shared, and each of those links back to the page where its designer offers it, under their license.</p>
-      <p>Use the keywords and filters on the main page to find things: by material, by who designed it, ones you can download,
-         or ones with a timelapse of the print.</p>
+      <p>Pick a print on the left, then use the arrow keys (or swipe on a phone) to step through all the photos.
+         Search and the filters find things by name, by who designed it, ones you can download, or ones with a video.</p>
     </article>`;
 }
 
@@ -462,14 +553,14 @@ function viewer(media, i, d) {
   box.className = "viewer";
   box.innerHTML = `<button type="button" class="vclose" aria-label="Close">✕</button>
     <button type="button" class="vnav prev" aria-label="Previous">‹</button>
-    <div class="stage"></div>
+    <div class="vstage"></div>
     <button type="button" class="vnav next" aria-label="Next">›</button>
     <p class="vcap"></p>`;
   document.body.append(box);
   document.body.classList.add("noscroll");
   const show = () => {
     const m = media[i];
-    const stage = $(".stage", box);
+    const stage = $(".vstage", box);
     stage.innerHTML = m.type === "video"
       ? `<video controls autoplay playsinline ${m.poster ? `poster="${esc(m.poster)}"` : ""} src="${esc(m.file)}"></video>
          <a class="vdl" href="${esc(m.file)}" download>Download video</a>`
@@ -486,7 +577,7 @@ function viewer(media, i, d) {
   $(".vclose", box).onclick = close;
   $(".prev", box).onclick = () => step(-1);
   $(".next", box).onclick = () => step(1);
-  box.onclick = (e) => { if (e.target === box || e.target.classList.contains("stage")) close(); };
+  box.onclick = (e) => { if (e.target === box || e.target.classList.contains("vstage")) close(); };
   let x0 = null;
   box.addEventListener("touchstart", (e) => { x0 = e.touches[0].clientX; }, { passive: true });
   box.addEventListener("touchend", (e) => { if (x0 === null) return; const dx = e.changedTouches[0].clientX - x0; if (Math.abs(dx) > 50) step(dx < 0 ? 1 : -1); x0 = null; });
@@ -591,7 +682,7 @@ function newDesignDialog() {
     const p = await edit("print.add", { designId: id, ...readPrint(f) });
     if (f.photos.files.length) await uploadPhotos(id, p.result.id, f.photos.files, status);
     if (f.video.files.length) await uploadVideo(id, p.result.id, f.video.files[0], "", status);
-    location.hash = `#/d/${id}`;
+    SEL.id = id; SEL.i = 0; history.replaceState(null, "", `#/d/${id}`);
     toast("Added");
   }, { wide: true, submit: "Add" });
   wireSourceFields(dl);
