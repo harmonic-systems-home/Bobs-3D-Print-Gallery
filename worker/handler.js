@@ -192,7 +192,7 @@ export async function handle(request, env, store) {
         const file = `photos/${designId}/${name}.jpg`, thumb = `photos/${designId}/t/${name}.jpg`;
         add[file] = im.full;
         add[thumb] = im.thumb;
-        return { file, thumb, w: im.w, h: im.h, caption: im.caption };
+        return { file, thumb, w: im.w, h: im.h, taken: im.taken, caption: im.caption };
       });
       const n = photos.length;
       const out = await commitEdit({ op: "photos.add", args: { designId, printId: body.printId, photos } }, by,
@@ -226,6 +226,7 @@ export async function handle(request, env, store) {
         add[poster] = bytes;
       }
       const args = { designId, printId: String(form.get("printId") || ""), file, poster, size: video.size,
+                     taken: String(form.get("taken") || ""),
                      w: Number(form.get("w")) || null, h: Number(form.get("h")) || null, caption: String(form.get("caption") || "") };
       const out = await commitEdit({ op: "video.add", args }, by,
         { add, message: `video.add on ${designId}${by ? ` (by ${by})` : ""}` });

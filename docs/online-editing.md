@@ -12,6 +12,9 @@ Sign in with **Edit** (top right) and the password; give your name for the edit 
 | Upload a model file (Bob's or Rick's designs only) | **Get the model → Upload a model file** |
 | Title, description, keywords, who designed it, link, license | **Edit details** |
 
+The print's date starts as the date the earliest chosen photo was taken (or the video's file date); type over it to
+change it. Each photo keeps its own taken date too, though the rest of its camera data is dropped.
+
 Keywords are free text, comma-separated; the existing ones are offered as buttons, so they stay consistent.
 For a downloaded model, the link to its page (MakerWorld, Printables, Thingiverse…) is required, and that is
 what visitors get instead of a file.

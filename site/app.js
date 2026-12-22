@@ -99,8 +99,52 @@ async function prepPhoto(file) {
   // Panoramas keep more pixels along their long side.
   const long = bmp.width / bmp.height > 2.2 || bmp.height / bmp.width > 2.2 ? 3600 : 2000;
   const full = await enc(long, 0.86), thumb = await enc(640, 0.8);
-  return { full: full.b64, thumb: thumb.b64, w: full.w, h: full.h };
+  return { full: full.b64, thumb: thumb.b64, w: full.w, h: full.h, taken: await takenDate(file) };
 }
+// When a photo was taken: EXIF DateTimeOriginal (read before re-encoding drops it), else the file's date.
+async function takenDate(file) {
+  const fromExif = await exifDate(file).catch(() => null);
+  if (fromExif) return fromExif;
+  return file.lastModified ? localDate(new Date(file.lastModified)) : "";
+}
+async function exifDate(file) {
+  if (!/jpe?g$/i.test(file.type || file.name)) return null;
+  const buf = new DataView(await file.slice(0, 256 * 1024).arrayBuffer());
+  if (buf.getUint16(0) !== 0xffd8) return null;
+  let pos = 2;
+  while (pos + 4 < buf.byteLength) {
+    const marker = buf.getUint16(pos), len = buf.getUint16(pos + 2);
+    if (marker === 0xffe1 && buf.getUint32(pos + 4) === 0x45786966) { // "Exif"
+      const t = pos + 10, le = buf.getUint16(t) === 0x4949;
+      const u16 = (o) => buf.getUint16(t + o, le), u32 = (o) => buf.getUint32(t + o, le);
+      const str = (o, n) => { let s = ""; for (let i = 0; i < n; i++) s += String.fromCharCode(buf.getUint8(t + o + i)); return s; };
+      const tags = (ifd) => { const out = {}; const n = u16(ifd); for (let i = 0; i < n; i++) { const e = ifd + 2 + i * 12; out[u16(e)] = e; } return out; };
+      const ifd0 = tags(u32(4));
+      let when = null;
+      if (ifd0[0x8769]) { const ex = tags(u32(ifd0[0x8769] + 8)); if (ex[0x9003]) when = str(u32(ex[0x9003] + 8), 10); }
+      if (!when && ifd0[0x0132]) when = str(u32(ifd0[0x0132] + 8), 10);
+      return when && /^\d{4}:\d{2}:\d{2}$/.test(when) ? when.replace(/:/g, "-") : null;
+    }
+    if ((marker & 0xff00) !== 0xff00 || marker === 0xffda) return null;
+    pos += 2 + len;
+  }
+  return null;
+}
+const localDate = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+// In the add dialogs: the print date follows the earliest photo or video picked, until it's typed over.
+function wireDateFromMedia(dl) {
+  const dateInp = $("[name=date]", dl);
+  if (!dateInp) return;
+  dateInp.oninput = () => { dateInp.dataset.typed = "1"; };
+  const upd = async () => {
+    if (dateInp.dataset.typed) return;
+    const files = [...($("[name=photos]", dl)?.files || []), ...($("[name=video]", dl)?.files || [])];
+    const dates = (await Promise.all(files.map(takenDate))).filter(Boolean).sort();
+    if (dates[0]) { dateInp.value = dates[0]; $("[data-datenote]", dl).textContent = "(from the photos)"; }
+  };
+  dl.querySelectorAll("[name=photos], [name=video]").forEach((i) => i.addEventListener("change", upd));
+}
+
 function blobToBase64(blob) {
   return new Promise((res, rej) => {
     const r = new FileReader();
@@ -154,7 +198,7 @@ async function uploadVideo(designId, printId, file, caption, status) {
   const form = new FormData();
   form.append("video", file, file.name);
   if (poster?.blob) form.append("poster", poster.blob, "poster.jpg");
-  for (const [k, v] of Object.entries({ designId, printId, caption: caption || "", by: EDIT.by, w: poster?.w || "", h: poster?.h || "" })) form.append(k, v);
+  for (const [k, v] of Object.entries({ designId, printId, caption: caption || "", by: EDIT.by, taken: await takenDate(file), w: poster?.w || "", h: poster?.h || "" })) form.append(k, v);
   await send("POST", "/video", form, { onProgress: (p) => status(`Uploading video: ${Math.round(p * 100)}%`) });
 }
 
@@ -166,7 +210,7 @@ async function uploadModel(designId, file, status) {
     onProgress: (p) => status(`Uploading ${file.name}: ${Math.round(p * 100)}%`) });
 }
 
-const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
+const today = () => localDate(new Date());
 const mb = (n) => n >= 1048576 ? `${(n / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`;
 
 // ---------- filters ----------
@@ -366,7 +410,7 @@ function sourceLine(d) {
   if (s.kind === "downloaded") {
     return `Designed by ${esc(s.author || "someone else")}${s.site ? `, from <a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.site)}</a>` : ""}${s.license ? ` · ${esc(s.license)}` : ""}`;
   }
-  return `${SOURCE_LABELS[s.kind]}${s.url ? ` · also on <a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.site || new URL(s.url).hostname)}</a>` : ""}${s.license ? ` · ${esc(s.license)}` : ""}`;
+  return `${s.author ? `Designed by ${esc(s.author)}` : SOURCE_LABELS[s.kind]}${s.url ? ` · also on <a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.site || new URL(s.url).hostname)}</a>` : ""}${s.license ? ` · ${esc(s.license)}` : ""}`;
 }
 
 function renderStage() {
@@ -653,7 +697,7 @@ const readSource = (f) => ({ kind: f.kind.value, url: f.url.value, author: f.aut
 
 function printFields(p = {}) {
   return `<div class="row">
-      <label>Printed on <input name="date" type="date" value="${esc(p.date || today())}"></label>
+      <label>Printed on <span class="note" data-datenote></span><input name="date" type="date" value="${esc(p.date || today())}"></label>
       <label>Material <input name="material" value="${esc(p.material || "")}" list="materials" placeholder="PLA Silk"></label>
       <label>Colour <input name="color" value="${esc(p.color || "")}" placeholder="white"></label>
     </div>
@@ -685,6 +729,7 @@ function newDesignDialog() {
     SEL.id = id; SEL.i = 0; history.replaceState(null, "", `#/d/${id}`);
     toast("Added");
   }, { wide: true, submit: "Add" });
+  wireDateFromMedia(dl);
   wireSourceFields(dl);
   wireKeywordPicker(dl);
 }
@@ -704,7 +749,7 @@ function designDialog(d) {
 }
 
 function printDialog(d, p) {
-  dialog(p ? "Edit print" : `Another print of ${d.title}`, `${printFields(p)}${p ? "" : mediaFields}`, async (f, status) => {
+  const dl = dialog(p ? "Edit print" : `Another print of ${d.title}`, `${printFields(p)}${p ? "" : mediaFields}`, async (f, status) => {
     if (p) { await edit("print.update", { designId: d.id, printId: p.id, ...readPrint(f) }); toast("Saved"); return; }
     status("Saving…");
     const r = await edit("print.add", { designId: d.id, ...readPrint(f) });
@@ -712,6 +757,7 @@ function printDialog(d, p) {
     if (f.video.files.length) await uploadVideo(d.id, r.result.id, f.video.files[0], "", status);
     toast("Added");
   }, { wide: true, submit: p ? "Save" : "Add" });
+  if (!p) wireDateFromMedia(dl);
 }
 
 // ---------- editing on/off ----------

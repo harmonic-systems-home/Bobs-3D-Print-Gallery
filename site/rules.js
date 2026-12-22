@@ -8,8 +8,8 @@
 //     cover: "photos/<design>/<name>.jpg" | null,
 //     files: [ { id, name, url, size, assetId, added, by } ],          // hosted model files (not for "downloaded")
 //     prints: [ { id, date, material, color, notes, created, by,
-//                 photos: [ { file, thumb, w, h, caption, added, by } ],
-//                 videos: [ { file, poster, size, w, h, caption, added, by } ] } ] }   // e.g. Bambu timelapses ] }
+//                 photos: [ { file, thumb, w, h, taken, caption, added, by } ],          // taken: YYYY-MM-DD
+//                 videos: [ { file, poster, size, w, h, taken, caption, added, by } ] } ] }   // e.g. Bambu timelapses ] }
 
 export const VERSION = 1;
 export const SOURCE_KINDS = ["bob", "rick", "downloaded"];
@@ -231,7 +231,8 @@ export function applyEdit(input, edit, ctx = {}) {
         if (allPhotos(d).some((x) => x.file === ph.file)) fail("photo already added");
         const w = Number(ph.w), h = Number(ph.h);
         if (!(w > 0 && h > 0 && w <= 10000 && h <= 10000)) fail("bad photo size");
-        p.photos.push({ file: ph.file, thumb: ph.thumb, w, h, caption: text(ph.caption, "caption", 300), added: now, by });
+        p.photos.push({ file: ph.file, thumb: ph.thumb, w, h, taken: date(ph.taken, "photo date") || null,
+                        caption: text(ph.caption, "caption", 300), added: now, by });
       }
       touch(d);
       break;
@@ -268,7 +269,7 @@ export function applyEdit(input, edit, ctx = {}) {
       if (size > MAX_VIDEO_MB * 1024 * 1024) fail(`videos must be under ${MAX_VIDEO_MB} MB`);
       const w = Number(a.w) || null, h = Number(a.h) || null;
       p.videos = p.videos || [];
-      p.videos.push({ file: a.file, poster: a.poster || null, size, w, h,
+      p.videos.push({ file: a.file, poster: a.poster || null, size, w, h, taken: date(a.taken, "video date") || null,
                       caption: text(a.caption, "caption", 300), added: now, by });
       touch(d);
       break;
