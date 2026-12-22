@@ -461,7 +461,7 @@ function renderStage() {
     </div>
     <div class="info">
       <div class="titlerow"><h2>${esc(d.title)}</h2>${media.length > 1 ? `<span class="pos">${i + 1} / ${media.length}</span>` : ""}
-        ${m ? `<a class="newtab" href="${esc(m.file)}" target="_blank" rel="noopener" title="Open this ${m.type === "video" ? "video" : "photo"} by itself in a new tab">Open in new tab ↗</a>` : ""}</div>
+        ${m ? `<a class="newtab" href="photo.html?${new URLSearchParams({ f: m.file, t: [d.title, m.caption, media.length > 1 ? `${m.type === "video" ? "video" : "photo"} ${i + 1} of ${media.length}` : ""].filter(Boolean).join(" · ") })}" target="_blank" rel="noopener" title="Open this ${m.type === "video" ? "video" : "photo"} by itself in a new tab">Open in new tab ↗</a>` : ""}</div>
       ${m?.caption ? `<p class="cap">${esc(m.caption)}</p>` : ""}
       ${media.length > 1 ? `<div class="strip">${media.map((x, n) => `<button type="button" data-go="${n}" class="${n === i ? "on" : ""}" aria-label="${x.type === "video" ? "Video" : "Photo"} ${n + 1}">
           ${x.thumb ? img(x.thumb, "") : `<span class="noimg">▶</span>`}${x.type === "video" ? `<span class="play">▶</span>` : ""}</button>`).join("")}</div>` : ""}
