@@ -1,6 +1,6 @@
 {
  "version": 1,
- "updated": "2026-12-22T01:13:52.769Z",
+ "updated": "2026-12-22T01:13:55.460Z",
  "designs": [
   {
    "id": "telescope-camera-adapter",
@@ -140,14 +140,25 @@
      "material": "",
      "color": "",
      "notes": "",
-     "photos": [],
+     "photos": [
+      {
+       "file": "photos/santa-cottage-and-tree/03c474c6694c12f9.jpg",
+       "thumb": "photos/santa-cottage-and-tree/t/03c474c6694c12f9.jpg",
+       "w": 2000,
+       "h": 1500,
+       "taken": "2026-12-07",
+       "caption": "",
+       "added": "2026-12-22T01:13:55.460Z",
+       "by": "Bob"
+      }
+     ],
      "videos": [],
      "created": "2026-12-22T01:13:52.769Z",
      "by": "Bob"
     }
    ],
    "created": "2026-12-22T01:13:50.261Z",
-   "updated": "2026-12-22T01:13:52.769Z",
+   "updated": "2026-12-22T01:13:55.460Z",
    "by": "Bob"
   }
  ]
