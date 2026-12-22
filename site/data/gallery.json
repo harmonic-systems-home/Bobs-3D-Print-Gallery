@@ -1,5 +1,29 @@
 {
  "version": 1,
- "updated": null,
- "designs": []
+ "updated": "2026-12-22T01:01:22.550Z",
+ "designs": [
+  {
+   "id": "telescope-camera-adapter",
+   "title": "Telescope camera adapter",
+   "description": "",
+   "keywords": [
+    "telescope",
+    "camera",
+    "zwo"
+   ],
+   "source": {
+    "kind": "rick",
+    "site": "",
+    "url": "",
+    "author": "Rick and Claude Code",
+    "license": "CC0 (public domain)"
+   },
+   "cover": null,
+   "files": [],
+   "prints": [],
+   "created": "2026-12-22T01:01:22.550Z",
+   "updated": "2026-12-22T01:01:22.550Z",
+   "by": "Rick"
+  }
+ ]
 }
