@@ -1,6 +1,6 @@
 {
  "version": 1,
- "updated": "2026-12-22T01:14:10.538Z",
+ "updated": "2026-12-22T01:14:13.340Z",
  "designs": [
   {
    "id": "telescope-camera-adapter",
@@ -232,14 +232,35 @@
      "material": "",
      "color": "",
      "notes": "",
-     "photos": [],
+     "photos": [
+      {
+       "file": "photos/strandbeest-walker/9d29cef9059b5c8e.jpg",
+       "thumb": "photos/strandbeest-walker/t/9d29cef9059b5c8e.jpg",
+       "w": 2000,
+       "h": 1500,
+       "taken": "2026-12-13",
+       "caption": "",
+       "added": "2026-12-22T01:14:13.340Z",
+       "by": "Bob"
+      },
+      {
+       "file": "photos/strandbeest-walker/593e5b25c1d04b32.jpg",
+       "thumb": "photos/strandbeest-walker/t/593e5b25c1d04b32.jpg",
+       "w": 1500,
+       "h": 2000,
+       "taken": "2026-12-13",
+       "caption": "",
+       "added": "2026-12-22T01:14:13.340Z",
+       "by": "Bob"
+      }
+     ],
      "videos": [],
      "created": "2026-12-22T01:14:10.538Z",
      "by": "Bob"
     }
    ],
    "created": "2026-12-22T01:14:07.927Z",
-   "updated": "2026-12-22T01:14:10.538Z",
+   "updated": "2026-12-22T01:14:13.340Z",
    "by": "Bob"
   }
  ]
