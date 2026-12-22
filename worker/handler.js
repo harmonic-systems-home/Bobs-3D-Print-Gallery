@@ -47,6 +47,15 @@ const randomName = () => {
   return Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
 };
 
+// Base64 of bytes[start, end). Converted in pieces of 30720 bytes: a multiple of 3, so no piece but the
+// last ends in "=" padding and the pieces join into one valid string.
+export function bytesToBase64(bytes, start = 0, end = bytes.length) {
+  let out = "";
+  const STEP = 30720;
+  for (let i = start; i < end; i += STEP) out += btoa(String.fromCharCode(...bytes.subarray(i, Math.min(i + STEP, end))));
+  return out;
+}
+
 function decodeBase64(b64) {
   const bin = atob(b64);
   const out = new Uint8Array(bin.length);

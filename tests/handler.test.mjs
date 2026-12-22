@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { handle, checkJpeg, AssetExists, scrubVideoLocation } from "../worker/handler.js";
+import { handle, checkJpeg, AssetExists, scrubVideoLocation, bytesToBase64 } from "../worker/handler.js";
 import { emptyDoc } from "../site/rules.js";
 
 function memoryStore() {
@@ -125,4 +125,14 @@ test("video location strings are blanked in header atoms, not in mdat", () => {
   assert.ok(!text.includes("+37.6872-121.7660+120.000/"));
   assert.ok(text.includes("xx" + " ".repeat(26) + "yy"));
   assert.ok(text.endsWith("+37.6872-121.7660/"));
+});
+
+test("bytesToBase64 matches Node's encoder for large buffers, whole and in 3-byte-aligned pieces", () => {
+  const bytes = new Uint8Array(200001).map((_, i) => (i * 7919) & 255);
+  const want = Buffer.from(bytes).toString("base64");
+  assert.equal(bytesToBase64(bytes), want);
+  const CHUNK = 3 * 0x10000;
+  let joined = "";
+  for (let i = 0; i < bytes.length; i += CHUNK) joined += bytesToBase64(bytes, i, Math.min(i + CHUNK, bytes.length));
+  assert.equal(joined, want);
 });

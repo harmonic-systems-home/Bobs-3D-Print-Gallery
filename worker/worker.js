@@ -9,7 +9,7 @@
 //
 // Secrets: GH_TOKEN, EDIT_PASSPHRASE.  Vars (wrangler.toml): OWNER, REPO, BRANCH, ALLOW_ORIGIN
 
-import { handle, AssetExists } from "./handler.js";
+import { handle, AssetExists, bytesToBase64 } from "./handler.js";
 import { emptyDoc } from "../site/rules.js";
 
 const DATA_PATH = "site/data/gallery.json";
@@ -29,11 +29,7 @@ async function json(res, what) {
   return res.json();
 }
 
-function bytesToBase64(bytes, start = 0, end = bytes.length) {
-  let out = "";
-  for (let i = start; i < end; i += 0x8000) out += btoa(String.fromCharCode(...bytes.subarray(i, Math.min(i + 0x8000, end))));
-  return out;
-}
+
 
 // A git blob from bytes. The JSON body is assembled as a Blob of base64 pieces, never one giant string.
 async function createBlob(env, content) {
