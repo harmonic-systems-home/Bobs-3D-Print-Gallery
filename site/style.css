@@ -39,7 +39,7 @@ button:disabled { opacity: .6; cursor: progress; }
 
 /* layout: list on the left, the photo large on the right */
 main { max-width: none; padding: 0; }
-.layout { display: grid; grid-template-columns: minmax(320px, 34vw) 1fr; height: calc(100vh - var(--top, 61px)); }
+.layout { display: grid; grid-template-columns: clamp(300px, 34vw, 500px) 1fr; height: calc(100vh - var(--top, 61px)); }
 .side { overflow-y: auto; padding: 14px 14px 24px; border-right: 1px solid var(--line); background: var(--card); }
 .stage { overflow-y: auto; background: var(--bg); color: #e6e9ee; display: flex; flex-direction: column; }
 .stage a { color: #ffc27a; }
@@ -64,7 +64,7 @@ textarea { width: 100%; resize: vertical; }
 .filters p { margin: 0; }
 
 /* thumbnails */
-.tgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; }
+.tgrid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
 .month { margin: 18px 0 8px; font-size: .8rem; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; color: var(--muted);
          border-bottom: 1px solid var(--line); padding-bottom: 4px; }
 .month:first-child { margin-top: 4px; }
