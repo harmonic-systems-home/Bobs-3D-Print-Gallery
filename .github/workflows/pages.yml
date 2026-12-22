@@ -1,0 +1,54 @@
+name: pages
+
+# Tests, checks and deploys site/ to GitHub Pages on every push to main, including the Worker's
+# commits when someone edits the gallery.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Rules and Worker tests
+        run: npm test
+      - name: Gallery data parses
+        run: python3 -m json.tool site/data/gallery.json > /dev/null
+      - name: Install exiftool
+        run: sudo apt-get update && sudo apt-get install -y libimage-exiftool-perl
+      - name: Privacy check (only what this push changed, so one old file can't block every edit)
+        run: |
+          before="${{ github.event.before }}"
+          if [ -n "$before" ] && git cat-file -e "$before" 2>/dev/null; then
+            mapfile -t changed < <(git diff --name-only --diff-filter=ACMR "$before" HEAD)
+            [ "${#changed[@]}" -eq 0 ] || scripts/privacy-check.sh "${changed[@]}"
+          else
+            scripts/privacy-check.sh
+          fi
+      - name: Version the scripts (browsers fetch new code after each deploy instead of a cached copy)
+        run: sed -i "s/?v=dev/?v=${GITHUB_SHA::8}/g" site/index.html site/app.js
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+      - id: deployment
+        uses: actions/deploy-pages@v4

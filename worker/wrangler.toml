@@ -1,0 +1,14 @@
+name = "bobs-3d-prints-edits"
+main = "worker.js"
+compatibility_date = "2026-01-01"
+
+# Non-secret config. ALLOW_ORIGIN: exact origins allowed to call the Worker (no trailing slash).
+[vars]
+OWNER = "harmonic-systems-home"
+REPO = "Bobs-3D-Print-Gallery"
+BRANCH = "main"
+ALLOW_ORIGIN = "https://harmonic-systems-home.github.io,http://127.0.0.1:8792"
+
+# Secrets are NOT stored here. Set them after `wrangler deploy`:
+#   wrangler secret put GH_TOKEN          # fine-grained PAT: Contents read/write on Bobs-3D-Print-Gallery ONLY
+#   wrangler secret put EDIT_PASSPHRASE   # the password Bob and Rick type on the site to edit

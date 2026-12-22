@@ -1,0 +1,9 @@
+{
+  "name": "bobs-3d-print-gallery",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test tests/*.test.mjs",
+    "dev": "node scripts/dev-server.mjs"
+  }
+}

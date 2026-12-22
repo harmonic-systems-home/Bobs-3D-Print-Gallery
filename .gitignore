@@ -1,0 +1,8 @@
+.DS_Store
+node_modules/
+.wrangler/
+.dev-assets/
+.playwright-mcp/
+.env
+.env.*
+*.local.*
