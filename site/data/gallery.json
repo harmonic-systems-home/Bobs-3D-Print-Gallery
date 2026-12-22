@@ -1,6 +1,6 @@
 {
  "version": 1,
- "updated": "2026-12-22T01:06:50.868Z",
+ "updated": "2026-12-22T01:06:55.700Z",
  "designs": [
   {
    "id": "telescope-camera-adapter",
@@ -49,13 +49,25 @@
        "by": "Rick"
       }
      ],
-     "videos": [],
+     "videos": [
+      {
+       "file": "videos/telescope-camera-adapter/0fc9b51d1eb1a9d1.mov",
+       "poster": "photos/telescope-camera-adapter/t/0fc9b51d1eb1a9d1.jpg",
+       "size": 4618611,
+       "w": 1920,
+       "h": 1080,
+       "taken": "2026-11-26",
+       "caption": "",
+       "added": "2026-12-22T01:06:55.700Z",
+       "by": "Rick"
+      }
+     ],
      "created": "2026-12-22T01:01:25.137Z",
      "by": "Rick"
     }
    ],
    "created": "2026-12-22T01:01:22.550Z",
-   "updated": "2026-12-22T01:06:50.868Z",
+   "updated": "2026-12-22T01:06:55.700Z",
    "by": "Rick"
   }
  ]
