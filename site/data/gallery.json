@@ -1,6 +1,6 @@
 {
  "version": 1,
- "updated": "2026-12-22T01:04:03.597Z",
+ "updated": "2026-12-22T01:04:33.937Z",
  "designs": [
   {
    "id": "telescope-camera-adapter",
@@ -19,7 +19,17 @@
     "license": "CC0 (public domain)"
    },
    "cover": null,
-   "files": [],
+   "files": [
+    {
+     "id": "upload-test-stl",
+     "name": "upload-test.stl",
+     "url": "https://github.com/harmonic-systems-home/Bobs-3D-Print-Gallery/releases/download/models/telescope-camera-adapter--upload-test.stl",
+     "size": 25,
+     "assetId": 918786612,
+     "added": "2026-12-22T01:04:33.937Z",
+     "by": "Rick"
+    }
+   ],
    "prints": [
     {
      "id": "p1",
@@ -67,7 +77,7 @@
     }
    ],
    "created": "2026-12-22T01:01:22.550Z",
-   "updated": "2026-12-22T01:04:03.597Z",
+   "updated": "2026-12-22T01:04:33.937Z",
    "by": "Rick"
   }
  ]
