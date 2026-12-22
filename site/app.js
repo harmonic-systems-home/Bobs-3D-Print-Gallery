@@ -1,7 +1,7 @@
 // Bob's 3D Prints: the gallery, a design's page, the photo/video viewer, and editing (password).
 import { API, RAW } from "./config.js?v=dev";
 import { applyEdit, RuleError, SOURCE_LABELS, MODEL_EXTENSIONS, VIDEO_EXTENSIONS, MAX_VIDEO_MB,
-         MAX_PHOTOS_PER_UPLOAD, allPhotos, coverPhoto, normalizeKeywords, emptyDoc } from "./rules.js?v=dev";
+         MAX_PHOTOS_PER_UPLOAD, allPhotos, coverPhoto, normalizeKeywords, emptyDoc, formatDuration } from "./rules.js?v=dev";
 
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -490,7 +490,7 @@ function aboutPanel(d) {
   const ps = [...prints(d)].reverse();
   return `<p>${sourceLine(d)}</p>
     ${ps.map((p, n) => {
-      const bits = [p.date, p.material, p.color].filter(Boolean).map(esc).join(" · ");
+      const bits = [p.date, p.minutes != null ? `${formatDuration(p.minutes)} to print` : "", p.material, p.color].filter(Boolean).map(esc).join(" · ");
       return `<p>${ps.length > 1 ? `<strong>Print ${ps.length - n}</strong> ` : "Printed "}${bits}${p.notes ? `<br>${linkify(p.notes)}` : ""}</p>`;
     }).join("")}`;
 }
@@ -512,7 +512,7 @@ function editPanel(d) {
 }
 
 function editPrint(d, p, n, media) {
-  const label = [p.date, p.material, p.color].filter(Boolean).map(esc).join(" · ");
+  const label = [p.date, p.minutes != null ? formatDuration(p.minutes) : "", p.material, p.color].filter(Boolean).map(esc).join(" · ");
   return `<div class="block print">
     <strong>${prints(d).length > 1 ? `Print ${n}` : "The print"}</strong> <span class="note">${label}</span>
     ${p.notes ? `<p class="note">${linkify(p.notes)}</p>` : ""}
@@ -720,13 +720,14 @@ const readSource = (f) => ({ kind: f.kind.value, url: f.url.value, author: f.aut
 function printFields(p = {}) {
   return `<div class="row">
       <label>Printed on <span class="note" data-datenote></span><input name="date" type="date" value="${esc(p.date || today())}"></label>
+      <label>Print time <input name="minutes" value="${esc(p.minutes != null ? formatDuration(p.minutes).replace(" min", "m").replace(" h", "h") : "")}" placeholder="3h 20m" inputmode="text"></label>
       <label>Material <input name="material" value="${esc(p.material || "")}" list="materials" placeholder="PLA Silk"></label>
       <label>Colour <input name="color" value="${esc(p.color || "")}" placeholder="white"></label>
     </div>
     <datalist id="materials">${[...new Set([...MATERIALS, ...doc.designs.flatMap(materialsOf)])].map((m) => `<option>${esc(m)}</option>`).join("")}</datalist>
     <label>Notes about this print <textarea name="notes" rows="2" placeholder="settings, changes, how it went…">${esc(p.notes || "")}</textarea></label>`;
 }
-const readPrint = (f) => ({ date: f.date.value, material: f.material.value, color: f.color.value, notes: f.notes.value });
+const readPrint = (f) => ({ date: f.date.value, minutes: f.minutes.value, material: f.material.value, color: f.color.value, notes: f.notes.value });
 
 const mediaFields = `<label>Photos <input name="photos" type="file" multiple accept="image/*"></label>
   <label>Timelapse or video <span class="note">optional · mp4, mov or webm under ${MAX_VIDEO_MB} MB</span>

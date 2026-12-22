@@ -7,7 +7,7 @@
 //     source: { kind: "bob" | "rick" | "downloaded", site, url, author, license },
 //     cover: "photos/<design>/<name>.jpg" | null,
 //     files: [ { id, name, url, size, assetId, added, by } ],          // hosted model files (not for "downloaded")
-//     prints: [ { id, date, material, color, notes, created, by,
+//     prints: [ { id, date, minutes, material, color, notes, created, by,   // minutes: print time
 //                 photos: [ { file, thumb, w, h, taken, caption, added, by } ],          // taken: YYYY-MM-DD
 //                 videos: [ { file, poster, size, w, h, taken, caption, added, by } ] } ] }   // e.g. Bambu timelapses ] }
 
@@ -136,8 +136,27 @@ export function coverPhoto(d) {
   return photos.find((p) => p.file === d.cover) || [...d.prints].reverse().flatMap((p) => p.photos)[0] || null;
 }
 
+// Print time as minutes, from "3h 20m", "3:20", "2.5h", "45m", "200" (minutes) or a number of minutes.
+export function parseDuration(v) {
+  if (v === undefined || v === null || v === "") return null;
+  if (typeof v === "number") { if (v >= 0 && v < 100000) return Math.round(v); fail("print time is out of range"); }
+  const s = String(v).trim().toLowerCase().replace(/\s+/g, " ");
+  if (!s) return null;
+  let m;
+  if ((m = /^(\d+):([0-5]\d)$/.exec(s))) return Number(m[1]) * 60 + Number(m[2]);
+  if ((m = /^(?:(\d+(?:\.\d+)?) ?(?:h|hr|hrs|hours?))? ?(?:(\d+) ?(?:m|min|mins|minutes?))?$/.exec(s)) && (m[1] || m[2]))
+    return Math.round(Number(m[1] || 0) * 60) + Number(m[2] || 0);
+  if (/^\d+$/.test(s)) return Number(s);
+  fail(`print time "${v}" isn't understood: try 3h 20m or 3:20`);
+}
+export function formatDuration(min) {
+  if (!min && min !== 0) return "";
+  const h = Math.floor(min / 60), m = min % 60;
+  return h ? `${h} h${m ? ` ${m} min` : ""}` : `${m} min`;
+}
+
 function printFields(a, now) {
-  return { date: date(a.date, "print date") || now.slice(0, 10), material: text(a.material, "material", 40),
+  return { date: date(a.date, "print date") || now.slice(0, 10), minutes: parseDuration(a.minutes), material: text(a.material, "material", 40),
            color: text(a.color, "colour", 40), notes: text(a.notes, "notes", 2000) };
 }
 

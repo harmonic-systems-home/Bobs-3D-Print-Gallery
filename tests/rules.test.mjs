@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { applyEdit, emptyDoc, RuleError, normalizeKeywords, coverPhoto } from "../site/rules.js";
+import { applyEdit, emptyDoc, RuleError, normalizeKeywords, coverPhoto, parseDuration, formatDuration } from "../site/rules.js";
 
 const ctx = { by: "Bob", now: "2026-12-21T12:00:00.000Z" };
 const run = (doc, op, args) => applyEdit(doc, { op, args }, ctx);
@@ -84,4 +84,18 @@ test("several prints of one design; deleting a design needs its title", () => {
 test("keywords", () => {
   assert.deepEqual(normalizeKeywords(" #Halloween ;  desk  toy,\nGift"), ["halloween", "desk toy", "gift"]);
   assert.throws(() => normalizeKeywords("<script>"), RuleError);
+});
+
+test("print time", () => {
+  for (const [v, want] of [["3h 20m", 200], ["3:20", 200], ["2.5h", 150], ["45m", 45], ["45 min", 45], ["200", 200], ["1 hour 5 minutes", 65], ["", null], [90, 90]])
+    assert.equal(parseDuration(v), want, String(v));
+  assert.throws(() => parseDuration("soon"), RuleError);
+  assert.equal(formatDuration(200), "3 h 20 min");
+  assert.equal(formatDuration(45), "45 min");
+  assert.equal(formatDuration(120), "2 h");
+  let doc = seeded();
+  ({ doc } = run(doc, "print.update", { designId: "tree-lantern", printId: "p1", minutes: "1h 30m" }));
+  assert.equal(doc.designs[0].prints[0].minutes, 90);
+  ({ doc } = run(doc, "print.update", { designId: "tree-lantern", printId: "p1", notes: "x" }));
+  assert.equal(doc.designs[0].prints[0].minutes, 90);
 });
