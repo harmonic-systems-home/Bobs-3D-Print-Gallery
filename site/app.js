@@ -234,10 +234,17 @@ function matches(d) {
   }
   return true;
 }
+// When a design was last printed (its newest print's date), for sorting and the month headings.
+const printedOn = (d) => prints(d).map((p) => p.date).filter(Boolean).sort().pop() || (d.created || "").slice(0, 10);
+const monthLabel = (ymd) => {
+  const [y, m] = ymd.split("-").map(Number);
+  return y && m ? new Date(y, m - 1, 1).toLocaleDateString(undefined, { month: "long", year: "numeric" }) : "Undated";
+};
+
 function sorted(list) {
   const by = {
-    new: (a, b) => (b.updated || "").localeCompare(a.updated || ""),
-    old: (a, b) => (a.created || "").localeCompare(b.created || ""),
+    new: (a, b) => printedOn(b).localeCompare(printedOn(a)) || (b.created || "").localeCompare(a.created || ""),
+    old: (a, b) => printedOn(a).localeCompare(printedOn(b)) || (a.created || "").localeCompare(b.created || ""),
     az: (a, b) => a.title.localeCompare(b.title),
     prints: (a, b) => prints(b).length - prints(a).length || a.title.localeCompare(b.title),
   }[F.sort] || ((a, b) => 0);
@@ -341,8 +348,8 @@ function renderSide() {
             ${materials.map((m) => `<option ${F.material === m ? "selected" : ""}>${esc(m)}</option>`).join("")}
           </select>
           <select id="fsort" aria-label="Sort">
-            <option value="new" ${F.sort === "new" ? "selected" : ""}>Newest</option>
-            <option value="old" ${F.sort === "old" ? "selected" : ""}>Oldest</option>
+            <option value="new" ${F.sort === "new" ? "selected" : ""}>Newest first</option>
+            <option value="old" ${F.sort === "old" ? "selected" : ""}>Oldest first</option>
             <option value="az" ${F.sort === "az" ? "selected" : ""}>A–Z</option>
             <option value="prints" ${F.sort === "prints" ? "selected" : ""}>Most printed</option>
           </select>
@@ -356,7 +363,7 @@ function renderSide() {
       ${ed ? `<p><button type="button" class="primary" id="newdesign">+ Add a print</button></p>` : ""}
     </div>
     <div class="thumbs">
-      ${shown.map(thumb).join("") || `<p class="empty">${designs.length ? "Nothing matches." : "No prints yet."}</p>`}
+      ${thumbGroups(shown) || `<p class="empty">${designs.length ? "Nothing matches." : "No prints yet."}</p>`}
     </div>`;
   const re = () => { saveFilters(); renderSide(); };
   $("#q", side).oninput = (e) => {
@@ -380,6 +387,21 @@ function renderSide() {
   if (nd) nd.onclick = newDesignDialog;
   side.querySelectorAll("[data-pick]").forEach((a) => a.onclick = (e) => { e.preventDefault(); select(a.dataset.pick, 0, { push: true }); });
   markSelected();
+}
+
+// Sorted by date: a heading for each month. Otherwise one plain grid.
+function thumbGroups(shown) {
+  if (F.sort !== "new" && F.sort !== "old") return shown.length ? `<div class="tgrid">${shown.map(thumb).join("")}</div>` : "";
+  let html = "", month = null;
+  for (const d of shown) {
+    const m = printedOn(d).slice(0, 7);
+    if (m !== month) {
+      html += `${month === null ? "" : "</div>"}<h3 class="month">${esc(monthLabel(m))}</h3><div class="tgrid">`;
+      month = m;
+    }
+    html += thumb(d);
+  }
+  return html ? html + "</div>" : "";
 }
 
 function thumb(d) {
