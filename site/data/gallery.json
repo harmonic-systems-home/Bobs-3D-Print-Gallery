@@ -1,6 +1,6 @@
 {
  "version": 1,
- "updated": "2026-12-22T01:13:55.460Z",
+ "updated": "2026-12-22T01:13:59.251Z",
  "designs": [
   {
    "id": "telescope-camera-adapter",
@@ -159,6 +159,29 @@
    ],
    "created": "2026-12-22T01:13:50.261Z",
    "updated": "2026-12-22T01:13:55.460Z",
+   "by": "Bob"
+  },
+  {
+   "id": "christmas-village",
+   "title": "Christmas village",
+   "description": "",
+   "keywords": [
+    "christmas",
+    "village",
+    "mantel"
+   ],
+   "source": {
+    "kind": "bob",
+    "site": "",
+    "url": "",
+    "author": "Bob",
+    "license": ""
+   },
+   "cover": null,
+   "files": [],
+   "prints": [],
+   "created": "2026-12-22T01:13:59.251Z",
+   "updated": "2026-12-22T01:13:59.251Z",
    "by": "Bob"
   }
  ]
