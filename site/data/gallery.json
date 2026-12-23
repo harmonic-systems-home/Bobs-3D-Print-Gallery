@@ -1,6 +1,6 @@
 {
  "version": 1,
- "updated": "2026-12-23T01:05:23.083Z",
+ "updated": "2026-12-23T01:05:46.375Z",
  "designs": [
   {
    "id": "telescope-camera-adapter",
@@ -295,6 +295,27 @@
    ],
    "created": "2026-12-23T01:05:20.408Z",
    "updated": "2026-12-23T01:05:23.083Z",
+   "by": "Bob"
+  },
+  {
+   "id": "rose-2",
+   "title": "Rose",
+   "description": "",
+   "keywords": [
+    "rose"
+   ],
+   "source": {
+    "kind": "bob",
+    "site": "",
+    "url": "",
+    "author": "",
+    "license": ""
+   },
+   "cover": null,
+   "files": [],
+   "prints": [],
+   "created": "2026-12-23T01:05:46.375Z",
+   "updated": "2026-12-23T01:05:46.375Z",
    "by": "Bob"
   }
  ]
