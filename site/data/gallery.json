@@ -1,6 +1,6 @@
 {
  "version": 1,
- "updated": "2026-12-23T01:05:46.375Z",
+ "updated": "2026-12-23T01:05:48.840Z",
  "designs": [
   {
    "id": "telescope-camera-adapter",
@@ -313,9 +313,22 @@
    },
    "cover": null,
    "files": [],
-   "prints": [],
+   "prints": [
+    {
+     "id": "p1",
+     "date": "2026-10-03",
+     "minutes": null,
+     "material": "",
+     "color": "",
+     "notes": "",
+     "photos": [],
+     "videos": [],
+     "created": "2026-12-23T01:05:48.840Z",
+     "by": "Bob"
+    }
+   ],
    "created": "2026-12-23T01:05:46.375Z",
-   "updated": "2026-12-23T01:05:46.375Z",
+   "updated": "2026-12-23T01:05:48.840Z",
    "by": "Bob"
   }
  ]
