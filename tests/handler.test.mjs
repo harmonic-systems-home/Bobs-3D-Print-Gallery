@@ -46,13 +46,16 @@ test("edits commit; rule errors are 422; server-only ops are refused from the br
   assert.equal((await call(s, "/edit", { body: editBody("photos.add", { designId: "walker", printId: "p1", photos: [] }) })).status, 400);
 });
 
-test("photos: stored with server-chosen names in the same commit; EXIF refused", async () => {
+test("photos: stored with server-chosen names in the same commit; EXIF stripped", async () => {
   const s = memoryStore();
   await call(s, "/edit", { body: editBody("design.create", { title: "Walker", source: { kind: "rick" } }) });
   await call(s, "/edit", { body: editBody("print.add", { designId: "walker" }) });
-  const bad = await call(s, "/photos", { body: JSON.stringify({ designId: "walker", printId: "p1", images: [{ full: exif, thumb: jpeg, w: 10, h: 10 }] }) });
-  assert.equal(bad.status, 422);
-  assert.match(bad.body.error, /EXIF/);
+  const withExif = await call(s, "/photos", { body: JSON.stringify({ designId: "walker", printId: "p1", images: [{ full: exif, thumb: jpeg, w: 10, h: 10 }] }) });
+  assert.equal(withExif.status, 200);
+  const stored = s.files[withExif.body.doc.designs[0].prints[0].photos[0].file];
+  assert.ok(!Buffer.from(stored).includes(Buffer.from("Exif")));
+  const notJpeg = await call(s, "/photos", { body: JSON.stringify({ designId: "walker", printId: "p1", images: [{ full: "aGVsbG8=", thumb: jpeg }] }) });
+  assert.equal(notJpeg.status, 422);
   const before = s.commits;
   const ok = await call(s, "/photos", { body: JSON.stringify({ designId: "walker", printId: "p1", images: [{ full: jpeg, thumb: jpeg, w: 10, h: 8 }] }) });
   assert.equal(ok.status, 200);
@@ -110,8 +113,14 @@ test("a concurrent save is retried on the newer document", async () => {
   assert.equal(r.status, 200);
 });
 
-test("checkJpeg", () => {
-  assert.ok(checkJpeg(jpeg, "x"));
+test("checkJpeg strips EXIF and other metadata, keeping the image data", () => {
+  assert.ok(checkJpeg(jpeg, "x").length);
+  // As Safari's canvas makes it: SOI, APP0, APP1 "Exif", a comment, APP2 (colour profile), DQT, SOS...
+  const seg = (m, body) => [0xff, m, 0, body.length + 2, ...body];
+  const safari = new Uint8Array([0xff, 0xd8, ...seg(0xe0, [1, 2]), ...seg(0xe1, [0x45, 0x78, 0x69, 0x66, 0, 0]), ...seg(0xfe, [9]),
+    ...seg(0xe2, [3]), ...seg(0xdb, [4, 5]), 0xff, 0xda, 0, 2, 7, 7, 0xff, 0xd9]);
+  const out = checkJpeg(Buffer.from(safari).toString("base64"), "x");
+  assert.deepEqual([...out], [0xff, 0xd8, ...seg(0xe0, [1, 2]), ...seg(0xe2, [3]), ...seg(0xdb, [4, 5]), 0xff, 0xda, 0, 2, 7, 7, 0xff, 0xd9]);
   assert.throws(() => checkJpeg("aGVsbG8=", "x"), /JPEG/);
 });
 

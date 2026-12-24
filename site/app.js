@@ -1,7 +1,7 @@
 // Bob's 3D Prints: the gallery, a design's page, the photo/video viewer, and editing (password).
 import { API, RAW } from "./config.js?v=dev";
 import { applyEdit, RuleError, SOURCE_LABELS, MODEL_EXTENSIONS, VIDEO_EXTENSIONS, MAX_VIDEO_MB,
-         MAX_PHOTOS_PER_UPLOAD, allPhotos, coverPhoto, normalizeKeywords, emptyDoc, formatDuration } from "./rules.js?v=dev";
+         MAX_PHOTOS_PER_UPLOAD, allPhotos, coverPhoto, normalizeKeywords, emptyDoc, formatDuration, stripJpegMetadata } from "./rules.js?v=dev";
 
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -93,7 +93,7 @@ async function prepPhoto(file) {
     const c = document.createElement("canvas");
     c.width = Math.round(bmp.width * s); c.height = Math.round(bmp.height * s);
     c.getContext("2d").drawImage(bmp, 0, 0, c.width, c.height);
-    const blob = await new Promise((r) => c.toBlob(r, "image/jpeg", q));
+    const blob = await jpegBlob(c, q);
     return { b64: await blobToBase64(blob), w: c.width, h: c.height };
   };
   // Panoramas keep more pixels along their long side.
@@ -145,6 +145,13 @@ function wireDateFromMedia(dl) {
   dl.querySelectorAll("[name=photos], [name=video]").forEach((i) => i.addEventListener("change", upd));
 }
 
+// The canvas as a JPEG with no metadata (Safari adds a small EXIF block to every JPEG it makes).
+async function jpegBlob(canvas, q) {
+  const blob = await new Promise((r) => canvas.toBlob(r, "image/jpeg", q));
+  if (!blob) throw new Error("This browser couldn't make a JPEG from that photo.");
+  return new Blob([stripJpegMetadata(new Uint8Array(await blob.arrayBuffer()))], { type: "image/jpeg" });
+}
+
 function blobToBase64(blob) {
   return new Promise((res, rej) => {
     const r = new FileReader();
@@ -167,24 +174,28 @@ function videoPoster(file) {
       const c = document.createElement("canvas");
       c.width = Math.round(v.videoWidth * s); c.height = Math.round(v.videoHeight * s);
       c.getContext("2d").drawImage(v, 0, 0, c.width, c.height);
-      c.toBlob((b) => done({ blob: b, w: v.videoWidth, h: v.videoHeight }), "image/jpeg", 0.8);
+      jpegBlob(c, 0.8).then((b) => done({ blob: b, w: v.videoWidth, h: v.videoHeight }), () => done(null));
     };
     v.onerror = () => done(null);
   });
 }
 
-async function uploadPhotos(designId, printId, files, status) {
-  files = [...files];
-  for (let i = 0; i < files.length; i += MAX_PHOTOS_PER_UPLOAD) {
-    const batch = files.slice(i, i + MAX_PHOTOS_PER_UPLOAD);
-    const images = [];
-    for (const [n, f] of batch.entries()) {
-      status(`Preparing photo ${i + n + 1} of ${files.length}…`);
-      images.push(await prepPhoto(f));
-    }
+// Re-encode the photos in the browser (this is where an unreadable photo fails, before anything is saved).
+async function preparePhotos(files, status) {
+  const images = [];
+  for (const [n, f] of [...files].entries()) {
+    status(`Preparing photo ${n + 1} of ${files.length}…`);
+    images.push(await prepPhoto(f));
+  }
+  return images;
+}
+async function uploadPhotos(designId, printId, files, status, prepared) {
+  const all = prepared || await preparePhotos(files, status);
+  for (let i = 0; i < all.length; i += MAX_PHOTOS_PER_UPLOAD) {
+    const images = all.slice(i, i + MAX_PHOTOS_PER_UPLOAD);
     await send("POST", "/photos", JSON.stringify({ designId, printId, by: EDIT.by, images }), {
       headers: { "Content-Type": "application/json" },
-      onProgress: (p) => status(`Uploading photos ${i + 1}–${i + batch.length} of ${files.length}: ${Math.round(p * 100)}%`),
+      onProgress: (p) => status(`Uploading photos ${i + 1}–${i + images.length} of ${all.length}: ${Math.round(p * 100)}%`),
     });
   }
 }
@@ -743,12 +754,13 @@ function newDesignDialog() {
     <h3>This print</h3>
     ${printFields()}
     ${mediaFields}`, async (f, status) => {
+    const prepared = f.photos.files.length ? await preparePhotos(f.photos.files, status) : null;
     status("Saving…");
     const r = await edit("design.create", { title: f.title.value, description: f.description.value,
       keywords: f.keywords.value, source: readSource(f) });
     const id = r.result.id;
     const p = await edit("print.add", { designId: id, ...readPrint(f) });
-    if (f.photos.files.length) await uploadPhotos(id, p.result.id, f.photos.files, status);
+    if (prepared) await uploadPhotos(id, p.result.id, f.photos.files, status, prepared);
     if (f.video.files.length) await uploadVideo(id, p.result.id, f.video.files[0], "", status);
     SEL.id = id; SEL.i = 0; history.replaceState(null, "", `#/d/${id}`);
     toast("Added");
@@ -775,9 +787,10 @@ function designDialog(d) {
 function printDialog(d, p) {
   const dl = dialog(p ? "Edit print" : `Another print of ${d.title}`, `${printFields(p)}${p ? "" : mediaFields}`, async (f, status) => {
     if (p) { await edit("print.update", { designId: d.id, printId: p.id, ...readPrint(f) }); toast("Saved"); return; }
+    const prepared = f.photos.files.length ? await preparePhotos(f.photos.files, status) : null;
     status("Saving…");
     const r = await edit("print.add", { designId: d.id, ...readPrint(f) });
-    if (f.photos.files.length) await uploadPhotos(d.id, r.result.id, f.photos.files, status);
+    if (prepared) await uploadPhotos(d.id, r.result.id, f.photos.files, status, prepared);
     if (f.video.files.length) await uploadVideo(d.id, r.result.id, f.video.files[0], "", status);
     toast("Added");
   }, { wide: true, submit: p ? "Save" : "Add" });

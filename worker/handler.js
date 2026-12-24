@@ -17,7 +17,7 @@
 // Every write needs the header X-Gallery-Auth: <password>. A rule violation is 422 with the reason.
 
 import { applyEdit, OPS, SERVER_ONLY_OPS, RuleError, MODEL_EXTENSIONS, MAX_PHOTOS_PER_UPLOAD,
-         VIDEO_EXTENSIONS, MAX_VIDEO_MB } from "../site/rules.js";
+         VIDEO_EXTENSIONS, MAX_VIDEO_MB, stripJpegMetadata } from "../site/rules.js";
 
 export class AssetExists extends Error {}
 const MAX_PHOTO_BYTES = 4 * 1024 * 1024;
@@ -63,7 +63,8 @@ function decodeBase64(b64) {
   return out;
 }
 
-// A JPEG made by the browser's canvas: starts with SOI and carries no EXIF (so no location, no camera serial).
+// A JPEG made by the browser's canvas. Returns its bytes with any metadata segments removed (Safari's canvas
+// adds a small EXIF block; a camera's EXIF would carry location and serial numbers), then checks none is left.
 export function checkJpeg(b64, label) {
   let bytes;
   if (b64 instanceof Uint8Array) bytes = b64;
@@ -74,15 +75,15 @@ export function checkJpeg(b64, label) {
   }
   if (bytes.length > MAX_PHOTO_BYTES) throw new RuleError(`${label} is too large`);
   if (bytes[0] !== 0xff || bytes[1] !== 0xd8) throw new RuleError(`${label} is not a JPEG`);
-  // Walk the header segments up to the image data; refuse APP1 (EXIF/XMP) segments.
+  bytes = stripJpegMetadata(bytes);
   let i = 2;
   while (i + 4 <= bytes.length && bytes[i] === 0xff) {
     const marker = bytes[i + 1];
     if (marker === 0xda) break; // start of scan
-    if (marker === 0xe1) throw new RuleError(`${label} still has camera metadata (EXIF): it must be re-encoded first`);
+    if (marker === 0xe1) throw new RuleError(`${label} still has camera metadata (EXIF)`);
     i += 2 + ((bytes[i + 2] << 8) | bytes[i + 3]);
   }
-  return bytes.length;
+  return bytes;
 }
 
 // Phones write where a video was taken into its header (QuickTime "\u00a9xyz" or Apple's
@@ -195,12 +196,12 @@ export async function handle(request, env, store) {
       if (!/^[a-z0-9-]{1,80}$/.test(designId)) throw new RuleError("that design no longer exists");
       const add = {};
       const photos = images.map((im, n) => {
-        checkJpeg(im.full, `photo ${n + 1}`);
-        checkJpeg(im.thumb, `photo ${n + 1}'s thumbnail`);
+        const full = checkJpeg(im.full, `photo ${n + 1}`);
+        const small = checkJpeg(im.thumb, `photo ${n + 1}'s thumbnail`);
         const name = randomName();
         const file = `photos/${designId}/${name}.jpg`, thumb = `photos/${designId}/t/${name}.jpg`;
-        add[file] = im.full;
-        add[thumb] = im.thumb;
+        add[file] = full;
+        add[thumb] = small;
         return { file, thumb, w: im.w, h: im.h, taken: im.taken, caption: im.caption };
       });
       const n = photos.length;
@@ -229,8 +230,7 @@ export async function handle(request, env, store) {
       let poster = null;
       const p = form.get("poster");
       if (p && typeof p !== "string" && p.size) {
-        const bytes = new Uint8Array(await p.arrayBuffer());
-        checkJpeg(bytes, "the video's preview frame");
+        const bytes = checkJpeg(new Uint8Array(await p.arrayBuffer()), "the video's preview frame");
         poster = `photos/${designId}/t/${name}.jpg`;
         add[poster] = bytes;
       }

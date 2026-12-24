@@ -28,6 +28,30 @@ export const OPS = [
 ];
 
 export class RuleError extends Error {}
+
+// Remove metadata segments from a JPEG: EXIF/XMP (APP1), Photoshop/IPTC (APP13), other APPn and comments.
+// Keeps JFIF (APP0), the colour profile (APP2) and Adobe (APP14), which affect how it looks. Safari's
+// canvas writes a small EXIF block into every JPEG it makes, so the browser and the Worker both run this.
+// Returns the bytes unchanged if they don't look like a JPEG.
+export function stripJpegMetadata(bytes) {
+  if (bytes.length < 4 || bytes[0] !== 0xff || bytes[1] !== 0xd8) return bytes;
+  const keep = [bytes.subarray(0, 2)];
+  let i = 2, dropped = false;
+  while (i + 4 <= bytes.length && bytes[i] === 0xff) {
+    const marker = bytes[i + 1];
+    if (marker === 0xda) break; // start of scan: the rest is image data
+    const end = i + 2 + ((bytes[i + 2] << 8) | bytes[i + 3]);
+    const meta = (marker >= 0xe1 && marker <= 0xef && marker !== 0xe2 && marker !== 0xee) || marker === 0xfe;
+    if (meta) dropped = true; else keep.push(bytes.subarray(i, end));
+    i = end;
+  }
+  if (!dropped) return bytes;
+  keep.push(bytes.subarray(i));
+  const out = new Uint8Array(keep.reduce((n, k) => n + k.length, 0));
+  let o = 0;
+  for (const k of keep) { out.set(k, o); o += k.length; }
+  return out;
+}
 const fail = (msg) => { throw new RuleError(msg); };
 
 export function emptyDoc() {
