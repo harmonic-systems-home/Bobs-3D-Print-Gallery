@@ -1,6 +1,6 @@
 {
  "version": 1,
- "updated": "2026-12-24T23:03:32.846Z",
+ "updated": "2026-12-24T23:04:26.015Z",
  "designs": [
   {
    "id": "telescope-camera-adapter",
@@ -299,7 +299,7 @@
   },
   {
    "id": "rose-2",
-   "title": "Rose",
+   "title": "Santa Globe",
    "description": "",
    "keywords": [
     "rose"
@@ -339,7 +339,7 @@
     }
    ],
    "created": "2026-12-23T01:05:46.375Z",
-   "updated": "2026-12-24T23:03:32.846Z",
+   "updated": "2026-12-24T23:04:26.015Z",
    "by": "Bob"
   }
  ]
