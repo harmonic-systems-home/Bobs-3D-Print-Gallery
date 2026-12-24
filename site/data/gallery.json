@@ -1,6 +1,6 @@
 {
  "version": 1,
- "updated": "2026-12-23T01:05:48.840Z",
+ "updated": "2026-12-24T23:03:32.846Z",
  "designs": [
   {
    "id": "telescope-camera-adapter",
@@ -321,14 +321,25 @@
      "material": "",
      "color": "",
      "notes": "",
-     "photos": [],
+     "photos": [
+      {
+       "file": "photos/rose-2/0b50dcb171e2b5dc.jpg",
+       "thumb": "photos/rose-2/t/0b50dcb171e2b5dc.jpg",
+       "w": 1500,
+       "h": 2000,
+       "taken": "2026-12-23",
+       "caption": "",
+       "added": "2026-12-24T23:03:32.846Z",
+       "by": "Bob"
+      }
+     ],
      "videos": [],
      "created": "2026-12-23T01:05:48.840Z",
      "by": "Bob"
     }
    ],
    "created": "2026-12-23T01:05:46.375Z",
-   "updated": "2026-12-23T01:05:48.840Z",
+   "updated": "2026-12-24T23:03:32.846Z",
    "by": "Bob"
   }
  ]
